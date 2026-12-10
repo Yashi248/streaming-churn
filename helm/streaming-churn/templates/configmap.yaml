@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: churn-config
+  labels:
+    {{- include "streaming-churn.labels" . | nindent 4 }}
+data:
+  KAFKA_BOOTSTRAP_SERVERS: "churn-kafka:9092"
+  EVENTS_TOPIC: {{ .Values.topics.events | quote }}
+  SCORES_TOPIC: {{ .Values.topics.scores | quote }}

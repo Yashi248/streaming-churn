@@ -1,0 +1,190 @@
+# streaming-churn — laptop runbook (tonight)
+
+Run the **real** stack — Kafka, Spark Structured Streaming, FastAPI,
+Kubernetes — on your laptop. Nothing here was executed in the build
+environment (no Docker, Spark, or Kubernetes there). These scripts are
+written and syntax/validation-checked, but **first execution is tonight,
+on your laptop**. If something fails, the failure is real information:
+note the exact error and fix it there, don't paper over it.
+
+## 0. Prerequisites (install first, ~15 min)
+
+- **Docker Desktop** (Windows) with **at least 6 GB RAM allocated**
+  (8 GB recommended — Kafka 1G + Spark worker 2G + Spark job 2G + the
+  rest). Docker Desktop > Settings > Resources > Memory. If Docker
+  only has 2 GB (the default on some installs), the Spark worker will
+  be killed and the job will never start.
+- **kind, kubectl, helm** — in PowerShell:
+  ```powershell
+  winget install Docker.DockerDesktop
+  winget install Kubernetes.kind
+  winget install Kubernetes.kubectl
+  winget install Helm.Helm
+  ```
+  Then close and reopen your terminal so the new tools are on PATH.
+- **Git Bash** (comes with Git for Windows) — run all commands below
+  in Git Bash, from the project folder (the folder with `README.md`).
+  `curl`, `bash`, and `docker` all work there.
+- **Internet** — the first run downloads the Spark image, the Kafka
+  image, and (at submit time) the Spark Kafka connector from Maven
+  Central. No internet = the Spark job cannot start (see failure #3).
+- **Free ports:** 9092 (Kafka), 8000 (API), 8001 (worker metrics),
+  8080 (Spark master UI), 8081 (Spark worker UI), 9090 (Prometheus),
+  30080/30092 (kind NodePorts). Check for conflicts first:
+  ```powershell
+  netstat -ano | findstr ":9092 :8000 :8080 :9090"
+  ```
+  If something already listens on one of those ports, stop it or the
+  stack will fail to bind (see failure #2).
+
+## 1. Path A — docker-compose (do this first, ~10 min)
+
+This is the path that proves the **Spark** streaming job. Do it before
+kind: it is faster to debug, and the Spark job does not run in kind
+(the kind path runs the Python worker instead).
+
+```bash
+cd <project folder>          # the folder with README.md
+docker compose -f laptop/docker-compose.full.yml up -d --build
+```
+
+Watch it come up (Kafka takes ~30s, Spark ~1 min):
+
+```bash
+docker compose -f laptop/docker-compose.full.yml ps
+docker compose -f laptop/docker-compose.full.yml logs -f spark-job   # Ctrl-C to stop watching
+```
+
+Then verify the whole path end to end:
+
+```bash
+bash laptop/verify.sh
+```
+
+**What success looks like:** `ALL CHECKS PASSED` — Kafka topics exist,
+the Spark master UI answers on http://localhost:8080, five test events
+for `verify-customer-001` are produced, and a churn score for that
+customer appears at
+`curl http://localhost:8000/scores/verify-customer-001`. Also try
+`curl http://localhost:8000/scores?limit=5` for the top-risk customers,
+and http://localhost:9090 for Prometheus.
+
+**If the Spark job fails** and you need the demo to work tonight, fall
+back to the Python worker (same features and scoring, plain
+kafka-python — it is the path the tests and the in-memory demo used):
+
+```bash
+docker compose -f laptop/docker-compose.full.yml stop spark-job
+docker compose -f laptop/docker-compose.full.yml --profile python-worker up -d worker
+bash laptop/verify.sh
+```
+
+`verify.sh` still passes: scores flow through the same topics either
+way. Note which path you ran — for the resume, the Spark path is the
+one that proves Spark Structured Streaming; the Python path proves
+Kafka + the scoring logic, not Spark.
+
+## 2. Path B — kind + Helm (after Path A works, ~10 min)
+
+```bash
+bash laptop/deploy-kind.sh
+```
+
+This creates (or reuses) a kind cluster called `streaming-churn`,
+builds the app image, loads it into kind, installs the Helm chart,
+waits for the pods, and exposes the API on NodePort 30080. Then:
+
+```bash
+MODE=kind bash laptop/verify.sh
+```
+
+**What success looks like:** all pods ready, topics exist, test
+events produced, score visible at `curl http://localhost:30080/health`
+and `curl http://localhost:30080/scores?limit=5`. If the NodePort
+doesn't answer, `verify.sh` falls back to
+`kubectl port-forward svc/churn-api 8000:80` automatically.
+
+**Notes on the kind path:**
+- It runs the **Python worker**, not the Spark job. The Spark job is
+  a `spark-submit` workload; running it on Kubernetes needs a Spark
+  operator or a manual `spark-submit --master k8s://...`, which is a
+  separate step — Path A is where Spark is proven.
+- Kafka topics are auto-created by the broker on first use
+  (default `auto.create.topics.enable=true`).
+- The API's HPA needs a metrics server, which kind does not install
+  by default. The HPA will sit at "unknown" metrics — that is
+  expected and does not block the pods.
+
+## 3. The three most likely failures
+
+**1. Docker Desktop memory (most likely).**
+Symptom: Spark worker or Kafka container keeps restarting, or
+`docker compose ps` shows `OOMKilled` / `Exit 137`.
+Fix: Docker Desktop > Settings > Resources > Memory to 8 GB, Apply &
+Restart, then `docker compose -f laptop/docker-compose.full.yml up -d`
+again. (Exit 137 = the kernel killed the container for memory.)
+
+**2. Port already in use.**
+Symptom: `Bind for 0.0.0.0:9092 failed: port is already allocated`, or
+a service fails its healthcheck.
+Fix: find it with `netstat -ano | findstr :9092` (PowerShell) and stop
+that process — common culprits are an old Kafka, another Docker stack,
+or a previous run of this same stack. Then `docker compose down` and
+`up` again. For kind, `kind delete cluster --name streaming-churn`
+resets it fully.
+
+**3. Spark Kafka package download (needs internet).**
+Symptom: `spark-job` logs show `Could not resolve dependencies` /
+`Failed to fetch org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.1`
+or a Maven Central timeout.
+Fix: check internet access from Docker (the container must reach
+repo1.maven.org). Retry once — Maven Central is occasionally slow.
+If it persists, the package version is the guess to check: it must
+match Spark 3.5.1 / Scala 2.12. Do **not** switch to a different
+Spark version without also changing the package version and the
+`apache/spark` image tag together (all three must be 3.5.1).
+
+Other useful commands:
+```bash
+docker compose -f laptop/docker-compose.full.yml logs --tail=100 spark-job
+docker compose -f laptop/docker-compose.full.yml logs --tail=50 kafka
+kubectl get pods -l app=streaming-churn
+kubectl logs -l app=streaming-churn,component=worker --tail=100
+```
+
+## 4. Tear down
+
+```bash
+# compose path
+docker compose -f laptop/docker-compose.full.yml down
+
+# kind path
+kind delete cluster --name streaming-churn
+```
+
+## 5. What to record tonight (for the resume)
+
+After a green `verify.sh`, note down:
+- Which path ran: compose (Spark job) and/or kind (Python worker).
+- The Spark master UI screenshot (http://localhost:8080) and the
+  `curl http://localhost:8000/scores?limit=5` output — these are the
+  proof the stack really ran.
+- Any fix you had to make (e.g. a version change, a memory bump).
+  Those fixes belong in the repo and in the README's "actually run"
+  section, replacing the "not executed" caveat with what you observed.
+
+## Known guesses tonight's run will confirm or correct
+
+- `apache/spark:3.5.1` as the Spark image, with
+  `/opt/spark/bin/spark-submit` and `/opt/spark/bin/spark-class` at
+  those paths, and `pip install` working as root in that image
+  (Dockerfile.spark). If the image layout differs, the build or the
+  submit command is the first thing to adjust.
+- `libgomp1` is the only system library LightGBM needs in that image.
+- Kafka connector `org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.1`.
+- The `kind` NodePort mapping (30080/30092) works through Docker
+  Desktop on Windows; if it doesn't, `kubectl port-forward` is the
+  fallback and `verify.sh` uses it automatically in kind mode.
+- Spark worker at 1 core / 1 GB and the job at driver 1g / executor
+  1g are enough for 1,000 events/sec of synthetic data. If the job
+  lags (scores appear minutes late), raise the worker memory first.

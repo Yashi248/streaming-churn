@@ -1,0 +1,10 @@
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: churn-worker
+    static_configs:
+      - targets: ["worker:8001"]
+  - job_name: churn-api
+    static_configs:
+      - targets: ["api:8000"]

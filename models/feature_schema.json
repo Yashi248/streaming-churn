@@ -1,0 +1,13 @@
+{
+  "features": [
+    "recency_days",
+    "purchase_count_30d",
+    "total_spend_30d",
+    "avg_order_value",
+    "view_count_7d",
+    "cart_abandon_rate",
+    "support_contacts_30d",
+    "cancels_30d",
+    "days_since_last_event"
+  ]
+}

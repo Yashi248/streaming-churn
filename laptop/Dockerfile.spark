@@ -1,0 +1,37 @@
+# Spark submitter image for the laptop docker-compose run.
+#
+# FROM apache/spark:3.5.1 (official Apache image, pinned to match the Kafka
+# connector package org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.1).
+# Adds what the Spark job needs that the base image does not ship:
+#   - libgomp1 (OpenMP runtime LightGBM's wheel links against)
+#   - lightgbm / pandas / numpy (driver-side scoring in foreachBatch)
+#   - the project source + trained model
+#
+# UNVERIFIED GUESSES (first execution happens on the user's laptop):
+#   - that /opt/spark/bin/spark-submit is on PATH / at that path in the
+#     apache/spark:3.5.1 image (it is the documented location);
+#   - that `pip install` works as root in this image. If the build fails
+#     on pip, try `pip3 install` or `python3 -m pip install` instead.
+#   - that libgomp1 is the only missing system library for LightGBM.
+#     If `import lightgbm` fails at runtime with a missing .so, add the
+#     package it names here and rebuild.
+FROM apache/spark:3.5.1
+
+USER root
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN pip install --no-cache-dir \
+        lightgbm==4.7.0 \
+        pandas==2.1.4 \
+        numpy==1.26.4
+
+COPY src/ /opt/app/src/
+COPY models/ /opt/app/models/
+
+ENV PYTHONPATH=/opt/app/src
+ENV PYTHONUNBUFFERED=1
+
+# No CMD: the compose file runs spark-submit explicitly.

@@ -1,0 +1,179 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: churn-producer
+  labels:
+    {{- include "streaming-churn.labels" . | nindent 4 }}
+    component: producer
+spec:
+  replicas: {{ .Values.producer.replicas }}
+  selector:
+    matchLabels:
+      app: streaming-churn
+      component: producer
+  template:
+    metadata:
+      labels:
+        app: streaming-churn
+        component: producer
+    spec:
+      containers:
+        - name: producer
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["python", "-m", "streaming_churn.producer",
+                    "--bootstrap-servers", "churn-kafka:9092",
+                    "--rate", {{ .Values.producer.rate | quote }}]
+          envFrom:
+            - configMapRef:
+                name: churn-config
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: churn-worker
+  labels:
+    {{- include "streaming-churn.labels" . | nindent 4 }}
+    component: worker
+spec:
+  # Replicas must stay 1: the worker keeps per-customer feature state in
+  # process memory. See README.md "Scaling and correctness".
+  replicas: {{ .Values.worker.replicas }}
+  selector:
+    matchLabels:
+      app: streaming-churn
+      component: worker
+  template:
+    metadata:
+      labels:
+        app: streaming-churn
+        component: worker
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: {{ .Values.worker.metricsPort | quote }}
+    spec:
+      containers:
+        - name: worker
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["python", "-m", "streaming_churn.streaming_worker",
+                    "--bootstrap-servers", "churn-kafka:9092",
+                    "--metrics-port", {{ .Values.worker.metricsPort | quote }}]
+          envFrom:
+            - configMapRef:
+                name: churn-config
+          ports:
+            - containerPort: {{ .Values.worker.metricsPort }}
+              name: metrics
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          livenessProbe:
+            httpGet:
+              path: /metrics
+              port: {{ .Values.worker.metricsPort }}
+            initialDelaySeconds: 15
+            periodSeconds: 20
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: churn-api
+  labels:
+    {{- include "streaming-churn.labels" . | nindent 4 }}
+    component: api
+spec:
+  replicas: {{ .Values.api.replicas }}
+  selector:
+    matchLabels:
+      app: streaming-churn
+      component: api
+  template:
+    metadata:
+      labels:
+        app: streaming-churn
+        component: api
+    spec:
+      containers:
+        - name: api
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["python", "-m", "streaming_churn.api",
+                    "--bootstrap-servers", "churn-kafka:9092",
+                    "--port", {{ .Values.api.port | quote }}]
+          envFrom:
+            - configMapRef:
+                name: churn-config
+          ports:
+            - containerPort: {{ .Values.api.port }}
+              name: http
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: {{ .Values.api.port }}
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: {{ .Values.api.port }}
+            initialDelaySeconds: 10
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: churn-api
+  labels:
+    {{- include "streaming-churn.labels" . | nindent 4 }}
+    component: api
+spec:
+  selector:
+    app: streaming-churn
+    component: api
+  ports:
+    - port: 80
+      targetPort: {{ .Values.api.port }}
+      name: http
+{{- if .Values.api.autoscaling.enabled }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: churn-api
+  labels:
+    {{- include "streaming-churn.labels" . | nindent 4 }}
+    component: api
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: churn-api
+  minReplicas: {{ .Values.api.autoscaling.minReplicas }}
+  maxReplicas: {{ .Values.api.autoscaling.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ .Values.api.autoscaling.targetCPUUtilizationPercentage }}
+{{- end }}

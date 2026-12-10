@@ -1,0 +1,31 @@
+# Default values for streaming-churn.
+image:
+  repository: streaming-churn
+  tag: "0.1.0"
+  pullPolicy: IfNotPresent
+
+kafka:
+  enabled: true
+  image: apache/kafka:3.8.0
+  replicas: 1  # dev/local only; production needs 3
+
+producer:
+  replicas: 1
+  rate: 1000  # events per second
+
+worker:
+  replicas: 1  # must stay 1: per-process feature state (see README.md)
+  metricsPort: 8001
+
+api:
+  replicas: 2
+  port: 8000
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 5
+    targetCPUUtilizationPercentage: 70
+
+topics:
+  events: events
+  scores: churn-scores

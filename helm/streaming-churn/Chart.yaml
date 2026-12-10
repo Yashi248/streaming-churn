@@ -1,0 +1,6 @@
+apiVersion: v2
+name: streaming-churn
+description: Real-time churn scoring on Kafka + Kubernetes (portfolio project)
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

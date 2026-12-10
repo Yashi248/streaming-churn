@@ -1,0 +1,21 @@
+# kind cluster for the streaming-churn Helm chart.
+# 1 control-plane + 1 worker. Port mappings expose the NodePort services
+# created by laptop/deploy-kind.sh on the laptop's localhost:
+#   - 30080 -> churn-api NodePort (HTTP scores API)
+#   - 30092 -> churn-kafka NodePort (Kafka broker, see RUNBOOK note:
+#     Kafka's advertised listener is churn-kafka:9092, so host tools
+#     should use `kubectl port-forward` or add 127.0.0.1 churn-kafka
+#     to the hosts file; the NodePort alone does not fix that redirect)
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: streaming-churn
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      - containerPort: 30080
+        hostPort: 30080
+        protocol: TCP
+      - containerPort: 30092
+        hostPort: 30092
+        protocol: TCP
+  - role: worker

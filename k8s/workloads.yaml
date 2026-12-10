@@ -1,0 +1,182 @@
+# Producer + streaming worker (Python path) + API, with probes and limits.
+# The Spark Structured Streaming job (spark_job.py) is deployed separately
+# via spark-submit on Kubernetes; see README.md.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: churn-producer
+  labels:
+    app: streaming-churn
+    component: producer
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: streaming-churn
+      component: producer
+  template:
+    metadata:
+      labels:
+        app: streaming-churn
+        component: producer
+    spec:
+      containers:
+        - name: producer
+          image: streaming-churn:0.1.0
+          command: ["python", "-m", "streaming_churn.producer",
+                    "--bootstrap-servers", "churn-kafka:9092",
+                    "--rate", "1000"]
+          envFrom:
+            - configMapRef:
+                name: churn-config
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+---
+# NOTE on worker replicas: the Python worker keeps per-customer feature
+# state in process memory, so it runs at replicas: 1. Scaling it out
+# would split one customer's events across workers and corrupt the
+# rolling features. The scalable answer is the Spark Structured
+# Streaming job (spark_job.py), whose state lives in Spark's state
+# store, or a shared state store (Redis/RocksDB) behind the worker.
+# This tradeoff is deliberate and documented in README.md.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: churn-worker
+  labels:
+    app: streaming-churn
+    component: worker
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: streaming-churn
+      component: worker
+  template:
+    metadata:
+      labels:
+        app: streaming-churn
+        component: worker
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8001"
+    spec:
+      containers:
+        - name: worker
+          image: streaming-churn:0.1.0
+          command: ["python", "-m", "streaming_churn.streaming_worker",
+                    "--bootstrap-servers", "churn-kafka:9092",
+                    "--metrics-port", "8001"]
+          envFrom:
+            - configMapRef:
+                name: churn-config
+          ports:
+            - containerPort: 8001
+              name: metrics
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          livenessProbe:
+            httpGet:
+              path: /metrics
+              port: 8001
+            initialDelaySeconds: 15
+            periodSeconds: 20
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: churn-api
+  labels:
+    app: streaming-churn
+    component: api
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: streaming-churn
+      component: api
+  template:
+    metadata:
+      labels:
+        app: streaming-churn
+        component: api
+    spec:
+      containers:
+        - name: api
+          image: streaming-churn:0.1.0
+          command: ["python", "-m", "streaming_churn.api",
+                    "--bootstrap-servers", "churn-kafka:9092",
+                    "--port", "8000"]
+          envFrom:
+            - configMapRef:
+                name: churn-config
+          ports:
+            - containerPort: 8000
+              name: http
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: churn-api
+  labels:
+    app: streaming-churn
+    component: api
+spec:
+  selector:
+    app: streaming-churn
+    component: api
+  ports:
+    - port: 80
+      targetPort: 8000
+      name: http
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: churn-api
+  labels:
+    app: streaming-churn
+    component: api
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: churn-api
+  minReplicas: 2
+  maxReplicas: 5
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70

@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Spark
+/tmp/checkpoints/
+spark-warehouse/
+derby.log
+metastore_db/
+
+# Local run state
+*.log
+.DS_Store
