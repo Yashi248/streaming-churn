@@ -1,0 +1,7 @@
+# Line endings: this repo is built and run from both Linux and Windows.
+# Shell scripts MUST stay LF. Git for Windows with autocrlf converts
+# them to CRLF on checkout, and bash then fails with `$'\r': command
+# not found` (seen Dec 9, 2026 on the laptop run: verify.sh would not
+# run at all). Forcing eol=lf keeps them runnable on every checkout.
+* text=auto
+*.sh text eol=lf
