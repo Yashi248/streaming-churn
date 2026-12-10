@@ -20,6 +20,14 @@
 # The script exits 0 only if every check passed, non-zero otherwise.
 # It never claims success it did not observe.
 #
+# Git Bash on Windows converts absolute Unix paths (like
+# /opt/kafka/bin/...) to Windows paths (C:/Program Files/Git/...) when
+# calling Windows binaries such as docker.exe and kubectl.exe, which
+# breaks docker compose exec / kubectl exec calls that target paths
+# inside containers. This switch turns that conversion off for every
+# command this script spawns. Relative paths and URLs are unaffected.
+export MSYS_NO_PATHCONV=1
+
 # Run from anywhere; the script cds to the project root first.
 set -u
 
@@ -70,7 +78,9 @@ if [ "$MODE" = "kind" ]; then
     kubectl get pods -l app=streaming-churn || true
   fi
 else
-  RUNNING="$(docker compose -f "$COMPOSE_FILE" ps --status running --services 2>/dev/null || true)"
+  # ps --services lists one service per line; fold newlines to spaces
+  # first, or the " $svc " match below never matches anything.
+  RUNNING="$(docker compose -f "$COMPOSE_FILE" ps --status running --services 2>/dev/null | tr '\n' ' ' || true)"
   MISSING=""
   for svc in kafka spark-master spark-worker spark-job api producer; do
     case " $RUNNING " in *" $svc "*) ;; *) MISSING="$MISSING $svc";; esac
