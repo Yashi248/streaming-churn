@@ -24,7 +24,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 RUN pip install --no-cache-dir \
-        lightgbm==4.7.0 \
+        lightgbm==4.6.0 \
         pandas==2.1.4 \
         numpy==1.26.4
 

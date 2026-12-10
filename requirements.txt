@@ -1,4 +1,4 @@
-lightgbm==4.7.0
+lightgbm==4.6.0
 kafka-python==3.0.13
 fastapi==0.166.0
 uvicorn[standard]==0.56.0
