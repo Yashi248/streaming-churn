@@ -186,6 +186,25 @@ service name), not `localhost:9092`: after bootstrap, every client
 reconnects to the advertised listener, and `localhost` from another
 container means that container itself.
 
+**6. Spark job dies: LightGBM "Model format error, expect a tree here."**
+Symptom: `spark-job` logs are full of `[LightGBM] [Fatal] Model
+format error, expect a tree here. met ...` followed by
+`terminate called after throwing an instance of 'std::runtime_error'`,
+and the container exits (restart on-failure gives up after 3 tries).
+Cause: the model file `models/churn_model.txt` has CRLF line endings.
+LightGBM's C++ parser cannot parse CRLF model files. A Windows
+checkout (git autocrlf) produces CRLF. Reproduced Dec 9, 2026: the
+LF file loads fine (39 trees), the CRLF copy fails with byte-identical
+errors to the laptop run.
+Fix: `.gitattributes` now forces LF for `*.txt` and all other text in
+the repo. After pulling, re-checkout the model file so it is LF on
+disk (`git checkout -- models/churn_model.txt`), then rebuild the
+images (`docker compose ... up -d --build`): the model is baked into
+the spark-job, api, producer and worker images, so a plain restart
+keeps the bad copy. Belt and braces: `model.load_model` now
+normalizes CRLF to LF before loading, so even a CRLF file loads
+(covered by a regression test in `tests/test_model.py`).
+
 Other useful commands:
 ```bash
 docker compose -f laptop/docker-compose.full.yml logs --tail=100 spark-job

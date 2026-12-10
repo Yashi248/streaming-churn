@@ -35,7 +35,17 @@ def load_model(path: str = MODEL_PATH) -> lgb.Booster:
     if not os.path.exists(path):
         raise FileNotFoundError(
             f"Model file not found: {path}. Run scripts/train_model.py first.")
-    return lgb.Booster(model_file=path)
+    # LightGBM's C++ model parser cannot parse CRLF line endings: it
+    # loses sync and aborts with "Model format error, expect a tree
+    # here." A Windows checkout (git autocrlf) turns this file CRLF,
+    # which crashed the Spark job on the laptop run (Dec 9, 2026) with
+    # exactly that error. Normalize here so the load works whatever
+    # the checkout did; .gitattributes also forces LF for *.txt, so
+    # this is the belt under the braces.
+    with open(path, "rb") as f:
+        text = f.read().decode("utf-8")
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    return lgb.Booster(model_str=text)
 
 
 def score(booster: lgb.Booster, vector: list[float]) -> float:

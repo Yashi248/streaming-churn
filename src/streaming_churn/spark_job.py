@@ -121,9 +121,13 @@ def build_features(events_df):
 
 def score_batch(model_path: str):
     """foreachBatch function: score one micro-batch with LightGBM."""
-    import lightgbm as lgb
+    # Use the shared loader, not lgb.Booster(model_file=...): it
+    # normalizes CRLF line endings, which LightGBM's parser cannot
+    # handle (a Windows checkout turns the model file CRLF and the
+    # Spark job dies with "Model format error, expect a tree here").
+    from streaming_churn.model import load_model
 
-    booster = lgb.Booster(model_file=model_path)
+    booster = load_model(model_path)
 
     def _score(df, batch_id: int):
         pdf = df.toPandas()

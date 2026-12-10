@@ -16,6 +16,19 @@ def test_model_loads_and_has_expected_features():
     assert list(booster.feature_name()) == FEATURES
 
 
+def test_model_loads_with_crlf_line_endings(tmp_path):
+    # Regression test (Dec 9, 2026 laptop run): a Windows checkout
+    # turns the model file CRLF and LightGBM's parser aborts with
+    # "Model format error, expect a tree here." The loader must
+    # normalize line endings so the load works either way.
+    raw = open(MODEL_PATH, "rb").read().replace(b"\n", b"\r\n")
+    crlf_path = tmp_path / "churn_model_crlf.txt"
+    crlf_path.write_bytes(raw)
+    booster = load_model(str(crlf_path))
+    assert booster.num_trees() == 39
+    assert list(booster.feature_name()) == FEATURES
+
+
 def test_at_risk_profile_scores_higher_than_healthy():
     booster = load_model(MODEL_PATH)
     # [recency, purchases_30d, spend_30d, aov, views_7d, abandon, support, cancels, days_since_event]

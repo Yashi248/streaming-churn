@@ -1,7 +1,22 @@
-# Line endings: this repo is built and run from both Linux and Windows.
+# Line endings: this repo is built and run from both Linux and Windows,
+# and its files are consumed inside Linux containers.
 # Shell scripts MUST stay LF. Git for Windows with autocrlf converts
 # them to CRLF on checkout, and bash then fails with `$'\r': command
 # not found` (seen Dec 9, 2026 on the laptop run: verify.sh would not
 # run at all). Forcing eol=lf keeps them runnable on every checkout.
+# The model file MUST stay LF too: LightGBM's C++ parser cannot parse
+# CRLF model files, it loses sync and aborts with "Model format error,
+# expect a tree here" (seen Dec 9, 2026: the Spark job crashed on the
+# CRLF model a Windows checkout produced). The same applies to the
+# JSON/JSONL data files and all other text in the repo, so force LF
+# for every text type below rather than relying on autocrlf.
 * text=auto
 *.sh text eol=lf
+*.txt text eol=lf
+*.json text eol=lf
+*.jsonl text eol=lf
+*.py text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+*.md text eol=lf
+*.toml text eol=lf
