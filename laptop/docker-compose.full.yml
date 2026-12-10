@@ -1,4 +1,4 @@
-# streaming-churn — FULL laptop stack (docker-compose)
+# streaming-churn: FULL laptop stack (docker-compose)
 #
 # The real stack: Kafka (KRaft) + Spark Structured Streaming job +
 # FastAPI scores API + producer + Prometheus. Run from the project root:
@@ -14,7 +14,7 @@
 # (8 GB recommended) or the Spark worker will be killed.
 #
 # The Python worker is the fallback streaming path (same feature/scoring
-# logic, plain kafka-python). It is NOT started by default — the Spark
+# logic, plain kafka-python). It is NOT started by default. The Spark
 # job is the streaming path here. If the Spark job fails tonight, run:
 #   docker compose -f laptop/docker-compose.full.yml stop spark-job
 #   docker compose -f laptop/docker-compose.full.yml --profile python-worker up -d worker

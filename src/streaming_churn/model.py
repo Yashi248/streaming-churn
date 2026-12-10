@@ -3,7 +3,7 @@
 The model is trained on synthetic customers whose behaviour profiles
 match the event generator (see events.EventGenerator): at-risk customers
 purchase rarely, contact support more, and cancel more. The label is
-"churned within 30 days" — again synthetic, generated with the same
+"churned within 30 days", again synthetic, generated with the same
 seeded process. This is a portfolio model, not a production model.
 """
 
@@ -48,7 +48,7 @@ def risk_band(probability: float) -> str:
     """Risk band, calibrated to this model's output range.
 
     The model is calibrated and the base churn rate is ~13%, so a
-    predicted probability of 0.30 already means ~2.5x base rate — that
+    predicted probability of 0.30 already means ~2.5x base rate, that
     is "high" for this population. Thresholds of 0.7/0.4 would make the
     top band nearly unreachable and mislabel the riskiest customers.
     """

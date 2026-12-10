@@ -2,7 +2,7 @@
 
 This is NOT Kafka. It implements the same produce/consume shape the
 streaming worker and API use against real Kafka (via kafka-python), so
-the full pipeline — producer -> features -> scoring -> API — can be run
+the full pipeline, producer -> features -> scoring -> API, can be run
 and demoed on a laptop with no broker installed. In docker-compose and
 Kubernetes the same code runs against real Kafka; only the transport
 object changes (see streaming_worker.build_consumer / build_producer).

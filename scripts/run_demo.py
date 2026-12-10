@@ -2,7 +2,7 @@
 
 Uses the in-memory broker stand-in (see streaming_churn.broker) because
 the build environment has no Docker/Kafka. The pipeline code is the
-same code that runs against real Kafka — only the transport differs.
+same code that runs against real Kafka, only the transport differs.
 
 Usage:  python scripts/run_demo.py [--n-events 5000] [--n-customers 200]
 Output: prints a transcript with measured throughput and sample scores.
@@ -38,7 +38,7 @@ def main() -> None:
     broker = InMemoryBroker()
     gen = EventGenerator(n_customers=args.n_customers, seed=args.seed)
 
-    print(f"streaming-churn demo — {args.n_events} synthetic events, "
+    print(f"streaming-churn demo: {args.n_events} synthetic events, "
           f"{args.n_customers} customers, seed {args.seed}")
     print("transport: in-memory broker stand-in (no Kafka in this environment)")
     print()
@@ -84,7 +84,7 @@ def main() -> None:
     print(f"[api]      GET /scores/unknown-customer -> "
           f"{client.get('/scores/unknown-customer').status_code}")
     print()
-    print("demo complete — see README.md for the docker-compose / Kubernetes run.")
+    print("demo complete. See README.md for the docker-compose / Kubernetes run.")
 
 
 if __name__ == "__main__":

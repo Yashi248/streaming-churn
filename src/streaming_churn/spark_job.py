@@ -6,7 +6,7 @@ support/cancel signals) with watermarked windowed aggregations, scores
 each customer's churn risk with the pre-trained LightGBM model inside
 ``foreachBatch``, and writes scores to the `churn-scores` Kafka topic.
 
-NOTE — execution status (Dec 2026): this job is written, syntax-checked
+NOTE: execution status (Dec 2026): this job is written, syntax-checked
 (``python -m py_compile``) and kept in sync with the Python worker's
 feature definitions, but it was NOT executed end-to-end in the build
 environment, which has no Java, no Spark, and no Docker. The runnable

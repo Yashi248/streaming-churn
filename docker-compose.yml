@@ -1,4 +1,4 @@
-# streaming-churn — local stack (docker-compose)
+# streaming-churn: local stack (docker-compose)
 # Kafka in KRaft mode (no Zookeeper), producer, streaming worker, API, Prometheus.
 # NOTE: this file was not executed in the build environment (no Docker
 # there). It is provided for a laptop with Docker; see README.md.

@@ -36,7 +36,7 @@ def build_training_rows(n_customers: int, seed: int):
     membership retail), so a 30-day recency window actually separates
     at-risk customers from healthy ones. Features are taken at end of
     day 30; the label is "no purchase in days 30-60". The label emerges
-    from the same behaviour process — it is not injected.
+    from the same behaviour process, it is not injected.
     """
     gen = EventGenerator(n_customers=n_customers, seed=seed)
     rng = np.random.RandomState(seed + 1)

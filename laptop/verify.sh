@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# verify.sh — prove the real streaming-churn stack works end to end.
+# verify.sh: prove the real streaming-churn stack works end to end.
 #
 #   bash laptop/verify.sh              # docker-compose path (default)
 #   MODE=kind bash laptop/verify.sh    # kind path
@@ -167,7 +167,7 @@ done
 if [ -n "$SCORE" ] && echo "$SCORE" | grep -q "churn_probability"; then
   pass "score found: $SCORE"
 else
-  fail "no score for verify-customer-001 after 90s (curl -sf $API_URL/scores/verify-customer-001). The events may not have been consumed/scored — check the streaming job: compose: docker compose -f $COMPOSE_FILE logs --tail=100 spark-job ; kind: kubectl logs -l app=streaming-churn,component=worker --tail=100"
+  fail "no score for verify-customer-001 after 90s (curl -sf $API_URL/scores/verify-customer-001)". The events may not have been consumed/scored, check the streaming job: compose: docker compose -f $COMPOSE_FILE logs --tail=100 spark-job ; kind: kubectl logs -l app=streaming-churn,component=worker --tail=100"
 fi
 
 # ---------- 6. API endpoints ----------
@@ -180,7 +180,7 @@ fi
 if curl -sf -m 5 "$API_URL/ready" >/dev/null 2>&1; then
   pass "GET /ready -> 200 (curl -sf $API_URL/ready)"
 else
-  fail "GET /ready failed — score consumer may not be running (curl -sf $API_URL/ready)"
+  fail "GET /ready failed: score consumer may not be running (curl -sf $API_URL/ready)"
 fi
 TOP="$(curl -sf -m 5 "$API_URL/scores?limit=5" 2>/dev/null || true)"
 if [ -n "$TOP" ] && echo "$TOP" | grep -q "customers_tracked"; then

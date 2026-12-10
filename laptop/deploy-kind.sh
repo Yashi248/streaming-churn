@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# deploy-kind.sh — bring the streaming-churn Helm chart up on a local
+# deploy-kind.sh: bring the streaming-churn Helm chart up on a local
 # kind cluster. Run from the project root (or anywhere; the script finds
 # the project root from its own location):
 #

@@ -1,4 +1,4 @@
-# Kafka (KRaft, single broker) — DEV/LOCAL profile only.
+# Kafka (KRaft, single broker): DEV/LOCAL profile only.
 # A single-broker StatefulSet is fine for kind/minikube demos; production
 # needs 3 brokers, replication factor 3, and persistent storage classes.
 apiVersion: v1

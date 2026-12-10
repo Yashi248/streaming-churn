@@ -1,7 +1,7 @@
 """Synthetic event generator.
 
 Generates Walmart+-style transaction / clickstream events for a
-portfolio demo. All data is synthetic — no real customers, no real
+portfolio demo. All data is synthetic, no real customers, no real
 transactions. The generator is seeded so runs are reproducible.
 """
 

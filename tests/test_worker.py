@@ -51,7 +51,7 @@ def test_worker_ranks_at_risk_customers_higher():
     scores = {json.loads(s)["customer_id"]: json.loads(s)["churn_probability"]
               for s in broker.drain("churn-scores")}
     assert scores["risky"] > scores["healthy"]
-    # Calibrated model: risky scores ~0.25 vs healthy ~0.05 — separation,
+    # Calibrated model: risky scores ~0.25 vs healthy ~0.05, separation,
     # not an absolute 0.5 threshold, is the meaningful assertion.
     assert scores["risky"] > 0.2
     assert scores["healthy"] < 0.1

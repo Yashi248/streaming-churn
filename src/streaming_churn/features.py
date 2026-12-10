@@ -5,7 +5,7 @@ as events arrive. Features mirror the batch feature table from the
 MathCo/Walmart+ work (recency, frequency, spend velocity) but are
 computed incrementally on the event stream instead of in a daily batch.
 
-Feature vector (in model order — see model.FEATURES):
+Feature vector (in model order, see model.FEATURES):
     recency_days          days since last purchase (capped at 90)
     purchase_count_30d    purchases in the last 30 days
     total_spend_30d       dollars spent in the last 30 days
@@ -55,7 +55,7 @@ class FeatureState:
 
     def update(self, event_type: str, amount: float, ts: float) -> None:
         """Apply one event. Out-of-order events (ts older than the last
-        seen event for this customer) are ignored — event time only moves
+        seen event for this customer) are ignored, event time only moves
         forward per customer, which keeps the rolling windows correct."""
         if self.last_event_ts is not None and ts < self.last_event_ts:
             return

@@ -1,7 +1,7 @@
-# streaming-churn — laptop runbook (tonight)
+# streaming-churn: laptop runbook (tonight)
 
-Run the **real** stack — Kafka, Spark Structured Streaming, FastAPI,
-Kubernetes — on your laptop. Nothing here was executed in the build
+Run the **real** stack (Kafka, Spark Structured Streaming, FastAPI,
+Kubernetes) on your laptop. Nothing here was executed in the build
 environment (no Docker, Spark, or Kubernetes there). These scripts are
 written and syntax/validation-checked, but **first execution is tonight,
 on your laptop**. If something fails, the failure is real information:
@@ -10,11 +10,11 @@ note the exact error and fix it there, don't paper over it.
 ## 0. Prerequisites (install first, ~15 min)
 
 - **Docker Desktop** (Windows) with **at least 6 GB RAM allocated**
-  (8 GB recommended — Kafka 1G + Spark worker 2G + Spark job 2G + the
+  (8 GB recommended. Kafka 1G + Spark worker 2G + Spark job 2G + the
   rest). Docker Desktop > Settings > Resources > Memory. If Docker
   only has 2 GB (the default on some installs), the Spark worker will
   be killed and the job will never start.
-- **kind, kubectl, helm** — in PowerShell:
+- **kind, kubectl, helm**, in PowerShell:
   ```powershell
   winget install Docker.DockerDesktop
   winget install Kubernetes.kind
@@ -22,10 +22,10 @@ note the exact error and fix it there, don't paper over it.
   winget install Helm.Helm
   ```
   Then close and reopen your terminal so the new tools are on PATH.
-- **Git Bash** (comes with Git for Windows) — run all commands below
+- **Git Bash** (comes with Git for Windows). Run all commands below
   in Git Bash, from the project folder (the folder with `README.md`).
   `curl`, `bash`, and `docker` all work there.
-- **Internet** — the first run downloads the Spark image, the Kafka
+- **Internet**, the first run downloads the Spark image, the Kafka
   image, and (at submit time) the Spark Kafka connector from Maven
   Central. No internet = the Spark job cannot start (see failure #3).
 - **Free ports:** 9092 (Kafka), 8000 (API), 8001 (worker metrics),
@@ -37,7 +37,7 @@ note the exact error and fix it there, don't paper over it.
   If something already listens on one of those ports, stop it or the
   stack will fail to bind (see failure #2).
 
-## 1. Path A — docker-compose (do this first, ~10 min)
+## 1. Path A: docker-compose (do this first, ~10 min)
 
 This is the path that proves the **Spark** streaming job. Do it before
 kind: it is faster to debug, and the Spark job does not run in kind
@@ -61,7 +61,7 @@ Then verify the whole path end to end:
 bash laptop/verify.sh
 ```
 
-**What success looks like:** `ALL CHECKS PASSED` — Kafka topics exist,
+**What success looks like:** `ALL CHECKS PASSED`: Kafka topics exist,
 the Spark master UI answers on http://localhost:8080, five test events
 for `verify-customer-001` are produced, and a churn score for that
 customer appears at
@@ -71,7 +71,7 @@ and http://localhost:9090 for Prometheus.
 
 **If the Spark job fails** and you need the demo to work tonight, fall
 back to the Python worker (same features and scoring, plain
-kafka-python — it is the path the tests and the in-memory demo used):
+kafka-python. It is the path the tests and the in-memory demo used):
 
 ```bash
 docker compose -f laptop/docker-compose.full.yml stop spark-job
@@ -80,11 +80,11 @@ bash laptop/verify.sh
 ```
 
 `verify.sh` still passes: scores flow through the same topics either
-way. Note which path you ran — for the resume, the Spark path is the
+way. Note which path you ran. For the resume, the Spark path is the
 one that proves Spark Structured Streaming; the Python path proves
 Kafka + the scoring logic, not Spark.
 
-## 2. Path B — kind + Helm (after Path A works, ~10 min)
+## 2. Path B: kind + Helm (after Path A works, ~10 min)
 
 ```bash
 bash laptop/deploy-kind.sh
@@ -108,11 +108,11 @@ doesn't answer, `verify.sh` falls back to
 - It runs the **Python worker**, not the Spark job. The Spark job is
   a `spark-submit` workload; running it on Kubernetes needs a Spark
   operator or a manual `spark-submit --master k8s://...`, which is a
-  separate step — Path A is where Spark is proven.
+  separate step. Path A is where Spark is proven.
 - Kafka topics are auto-created by the broker on first use
   (default `auto.create.topics.enable=true`).
 - The API's HPA needs a metrics server, which kind does not install
-  by default. The HPA will sit at "unknown" metrics — that is
+  by default. The HPA will sit at "unknown" metrics. That is
   expected and does not block the pods.
 
 ## 3. The three most likely failures
@@ -128,7 +128,7 @@ again. (Exit 137 = the kernel killed the container for memory.)
 Symptom: `Bind for 0.0.0.0:9092 failed: port is already allocated`, or
 a service fails its healthcheck.
 Fix: find it with `netstat -ano | findstr :9092` (PowerShell) and stop
-that process — common culprits are an old Kafka, another Docker stack,
+that process. Common culprits are an old Kafka, another Docker stack,
 or a previous run of this same stack. Then `docker compose down` and
 `up` again. For kind, `kind delete cluster --name streaming-churn`
 resets it fully.
@@ -138,7 +138,7 @@ Symptom: `spark-job` logs show `Could not resolve dependencies` /
 `Failed to fetch org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.1`
 or a Maven Central timeout.
 Fix: check internet access from Docker (the container must reach
-repo1.maven.org). Retry once — Maven Central is occasionally slow.
+repo1.maven.org). Retry once. Maven Central is occasionally slow.
 If it persists, the package version is the guess to check: it must
 match Spark 3.5.1 / Scala 2.12. Do **not** switch to a different
 Spark version without also changing the package version and the
@@ -167,7 +167,7 @@ kind delete cluster --name streaming-churn
 After a green `verify.sh`, note down:
 - Which path ran: compose (Spark job) and/or kind (Python worker).
 - The Spark master UI screenshot (http://localhost:8080) and the
-  `curl http://localhost:8000/scores?limit=5` output — these are the
+  `curl http://localhost:8000/scores?limit=5` output. These are the
   proof the stack really ran.
 - Any fix you had to make (e.g. a version change, a memory bump).
   Those fixes belong in the repo and in the README's "actually run"
