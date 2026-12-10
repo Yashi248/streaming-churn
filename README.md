@@ -54,7 +54,11 @@ Helm chart) or locally with docker-compose.
     within the 90s poll, API `/health` / `/ready` / `/scores` answer,
     Prometheus healthy. The real stack (Kafka + Spark Structured
     Streaming + LightGBM + FastAPI) now runs end to end on the laptop;
-    the kind path has not been run yet.
+    the kind path has not been run yet. Observed score for the verify
+    customer (Dec 10, 00:16 CST):
+    `{"customer_id":"verify-customer-001","churn_probability":0.1252,"risk_band":"low","features":{"recency_days":0.0,"purchase_count_30d":1.0,"total_spend_30d":49.99,"avg_order_value":49.99,"view_count_7d":2.0,"cart_abandon_rate":0.0,"support_contacts_30d":1.0,"cancels_30d":0.0,"days_since_last_event":0.0}}`
+    Every feature matches the 5 test events exactly (1 purchase of
+    $49.99, 2 views, 1 cart, 1 support contact, 0 cancels).
   - Dec 9 fix: the Spark job's risk bands were wrong (0.7/0.4 cut
     points, the calibrated model's top scores are ~0.38, so the
     riskiest customers would have been labeled "low"). It now uses
