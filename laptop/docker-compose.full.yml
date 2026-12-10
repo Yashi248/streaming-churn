@@ -59,10 +59,19 @@ services:
         reservations:
           memory: 512M
     healthcheck:
-      test: ["CMD-SHELL", "kafka-topics.sh --bootstrap-server localhost:9092 --list"]
-      interval: 10s
+      # Do NOT check with kafka-topics.sh here: it is a JVM process and
+      # takes longer to start than a short timeout allows, so the check
+      # times out even when the broker is up and running (seen Dec 9:
+      # Kafka started fine, container running, exit 0, but 10 timed-out
+      # checks marked it unhealthy and nothing depending on it started).
+      # A TCP connect proves the broker accepts connections; listing
+      # topics is verify.sh's job, not the healthcheck's. Same pattern
+      # as the Spark master/worker checks below.
+      test: ["CMD-SHELL", "bash -c 'cat < /dev/null > /dev/tcp/localhost/9092'"]
+      interval: 5s
       timeout: 5s
-      retries: 10
+      retries: 12
+      start_period: 40s
 
   kafka-init:
     image: apache/kafka:3.8.0

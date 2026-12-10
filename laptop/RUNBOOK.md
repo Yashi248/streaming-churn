@@ -157,17 +157,23 @@ absorb it, but a new pin may need loosening the same way.
 
 **5. Kafka container errors / never becomes healthy.**
 Symptom: `dependency failed to start: container churn-kafka is
-unhealthy`, kafka-init/spark-job/producer/api never start,
-`docker logs churn-kafka` shows a cluster ID error or the container
-exits immediately.
-Fix: the KRaft `CLUSTER_ID` in `laptop/docker-compose.full.yml` must
-be exactly 22 characters of base64url (a UUID encoded without
-padding). A readable name like `churn-cluster-01` makes Kafka refuse
-to start. The file now has a valid generated ID; keep it stable across
-restarts. Also note the advertised listener is `kafka:9092` (the
-compose service name), not `localhost:9092`: after bootstrap, every
-client reconnects to the advertised listener, and `localhost` from
-another container means that container itself.
+unhealthy`, kafka-init/spark-job/producer/api never start.
+Two different causes, check `docker logs churn-kafka` first:
+(a) Kafka never starts / container exits: the KRaft `CLUSTER_ID` in
+`laptop/docker-compose.full.yml` must be exactly 22 characters of
+base64url (a UUID encoded without padding). A readable name like
+`churn-cluster-01` makes Kafka refuse to start. The file now has a
+valid generated ID; keep it stable across restarts.
+(b) Kafka DID start (`Kafka Server started` in the logs, container
+running, exit 0) but is still marked unhealthy: the healthcheck was
+`kafka-topics.sh`, a JVM process that takes longer to start than the
+5s timeout, so every check timed out. Fixed by checking a TCP
+connect to port 9092 instead, the same pattern as the Spark
+services. Listing topics is verify.sh's job, not the healthcheck's.
+Also note the advertised listener is `kafka:9092` (the compose
+service name), not `localhost:9092`: after bootstrap, every client
+reconnects to the advertised listener, and `localhost` from another
+container means that container itself.
 
 Other useful commands:
 ```bash
