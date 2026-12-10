@@ -144,6 +144,17 @@ match Spark 3.5.1 / Scala 2.12. Do **not** switch to a different
 Spark version without also changing the package version and the
 `apache/spark` image tag together (all three must be 3.5.1).
 
+**4. pip cannot find a package version (stale package index).**
+Symptom: `Could not find a version that satisfies the requirement
+lightgbm==...` or `pandas==...`, with the version list ending below
+the pinned version, even though the version exists on PyPI. Hit twice
+on Dec 9, 2026 (lightgbm 4.7.0, then pandas 2.1.4).
+Fix: the Dockerfiles and requirements.txt now use version ranges
+instead of exact pins, so pip installs the newest version the index
+it reaches actually offers. Just `git pull` and rebuild. If it still
+fails on a different package, paste the error: the ranges should
+absorb it, but a new pin may need loosening the same way.
+
 Other useful commands:
 ```bash
 docker compose -f laptop/docker-compose.full.yml logs --tail=100 spark-job
