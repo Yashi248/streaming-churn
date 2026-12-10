@@ -13,19 +13,28 @@ services:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
       KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+      # Advertised listener must be the compose service name: after
+      # bootstrap, clients reconnect to the advertised address, and
+      # localhost from another container means that container itself.
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
-      CLUSTER_ID: churn-cluster-01
+      # KRaft cluster ID: exactly 22 chars of base64url (a UUID encoded
+      # without padding). A readable name makes Kafka refuse to start.
+      CLUSTER_ID: dlvvo9z0TMupztQY6cPQpQ
     healthcheck:
-      test: ["CMD-SHELL", "kafka-topics.sh --bootstrap-server localhost:9092 --list"]
-      interval: 10s
+      # TCP connect, not kafka-topics.sh: the script is a JVM process
+      # that takes longer to start than a 5s timeout, so the check times
+      # out even when the broker is up.
+      test: ["CMD-SHELL", "bash -c 'cat < /dev/null > /dev/tcp/localhost/9092'"]
+      interval: 5s
       timeout: 5s
-      retries: 10
+      retries: 12
+      start_period: 40s
 
   kafka-init:
     image: apache/kafka:3.8.0
@@ -34,9 +43,11 @@ services:
         condition: service_healthy
     entrypoint: ["bash", "-c"]
     command:
+      # Full path: /opt/kafka/bin is NOT on PATH in apache/kafka:3.8.0,
+      # so the bare kafka-topics.sh name exits 127 "command not found".
       - |
-        kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic events --partitions 6 --replication-factor 1
-        kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic churn-scores --partitions 6 --replication-factor 1
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic events --partitions 6 --replication-factor 1
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic churn-scores --partitions 6 --replication-factor 1
 
   producer:
     build: .

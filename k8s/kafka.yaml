@@ -59,8 +59,11 @@ spec:
               value: "1"
             - name: KAFKA_TRANSACTION_STATE_LOG_MIN_ISR
               value: "1"
+            # KRaft cluster ID: exactly 22 chars of base64url. A readable
+            # name makes Kafka refuse to start. Same ID as the compose
+            # files; keep it stable so the KRaft log stays valid.
             - name: CLUSTER_ID
-              value: churn-cluster-01
+              value: dlvvo9z0TMupztQY6cPQpQ
           resources:
             requests:
               cpu: 500m
@@ -68,9 +71,12 @@ spec:
             limits:
               cpu: "2"
               memory: 2Gi
+          # TCP probe, not kafka-topics.sh: /opt/kafka/bin is not on
+          # PATH in apache/kafka:3.8.0 (bare name exits 127), and the
+          # script is a JVM process too slow for a probe anyway.
           readinessProbe:
-            exec:
-              command: ["kafka-topics.sh", "--bootstrap-server", "localhost:9092", "--list"]
+            tcpSocket:
+              port: 9092
             initialDelaySeconds: 20
             periodSeconds: 10
 ---

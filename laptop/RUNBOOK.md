@@ -170,6 +170,17 @@ running, exit 0) but is still marked unhealthy: the healthcheck was
 5s timeout, so every check timed out. Fixed by checking a TCP
 connect to port 9092 instead, the same pattern as the Spark
 services. Listing topics is verify.sh's job, not the healthcheck's.
+(c) kafka-init exits 127: the bare `kafka-topics.sh` name is not on
+PATH in apache/kafka:3.8.0 (verified against the image config: PATH
+has no kafka directory), so the shell reports command not found. All
+kafka script calls now use the full path `/opt/kafka/bin/kafka-
+topics.sh` (and `kafka-console-producer.sh` in verify.sh), in the
+compose files, verify.sh, and the k8s/Helm manifests. The k8s
+readiness probe is a TCP socket check for the same reason. The same
+invalid `churn-cluster-01` ID was also in docker-compose.yml and the
+k8s/Helm manifests; all now use the valid generated ID.
+Also fixed Dec 9: verify.sh had a misplaced quote that broke the
+whole script (`bash -n` failed); it parses clean now.
 Also note the advertised listener is `kafka:9092` (the compose
 service name), not `localhost:9092`: after bootstrap, every client
 reconnects to the advertised listener, and `localhost` from another

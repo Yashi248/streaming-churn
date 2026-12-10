@@ -80,9 +80,12 @@ services:
         condition: service_healthy
     entrypoint: ["bash", "-c"]
     command:
+      # Full path: /opt/kafka/bin is NOT on PATH in apache/kafka:3.8.0
+      # (PATH has no kafka dir), so the bare kafka-topics.sh name exits
+      # 127 "command not found". Verified against the image config.
       - |
-        kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic events --partitions 6 --replication-factor 1
-        kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic churn-scores --partitions 6 --replication-factor 1
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic events --partitions 6 --replication-factor 1
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic churn-scores --partitions 6 --replication-factor 1
 
   spark-master:
     image: apache/spark:3.5.1

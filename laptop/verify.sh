@@ -86,10 +86,10 @@ fi
 # ---------- 2. Kafka topics ----------
 note "2. Kafka topics (events, churn-scores)"
 if [ "$MODE" = "kind" ]; then
-  TOPICS_CMD="kubectl exec churn-kafka-0 -- kafka-topics.sh --bootstrap-server localhost:9092 --list"
+  TOPICS_CMD="kubectl exec churn-kafka-0 -- /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list"
   TOPICS="$($TOPICS_CMD 2>&1)" || true
 else
-  TOPICS_CMD="docker compose -f $COMPOSE_FILE exec -T kafka kafka-topics.sh --bootstrap-server localhost:9092 --list"
+  TOPICS_CMD="docker compose -f $COMPOSE_FILE exec -T kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list"
   TOPICS="$($TOPICS_CMD 2>&1)" || true
 fi
 if echo "$TOPICS" | grep -qx "events" && echo "$TOPICS" | grep -qx "churn-scores"; then
@@ -131,14 +131,14 @@ read -r -d '' EVENTS <<EOF || true
 {"event_id": "verify-5", "customer_id": "verify-customer-001", "event_type": "support_contact", "amount": 0.0, "channel": "web", "ts": $NOW}
 EOF
 if [ "$MODE" = "kind" ]; then
-  PRODUCE_CMD="kubectl exec -i churn-kafka-0 -- kafka-console-producer.sh --bootstrap-server localhost:9092 --topic events"
+  PRODUCE_CMD="kubectl exec -i churn-kafka-0 -- /opt/kafka/bin/kafka-console-producer.sh --bootstrap-server localhost:9092 --topic events"
   if printf '%s\n' "$EVENTS" | $PRODUCE_CMD >/dev/null 2>&1; then
     pass "5 test events produced to topic events"
   else
     fail "could not produce test events. Command: $PRODUCE_CMD (stdin: 5 JSON lines for verify-customer-001)"
   fi
 else
-  PRODUCE_CMD="docker compose -f $COMPOSE_FILE exec -T kafka kafka-console-producer.sh --bootstrap-server localhost:9092 --topic events"
+  PRODUCE_CMD="docker compose -f $COMPOSE_FILE exec -T kafka /opt/kafka/bin/kafka-console-producer.sh --bootstrap-server localhost:9092 --topic events"
   if printf '%s\n' "$EVENTS" | $PRODUCE_CMD >/dev/null 2>&1; then
     pass "5 test events produced to topic events"
   else
@@ -167,7 +167,7 @@ done
 if [ -n "$SCORE" ] && echo "$SCORE" | grep -q "churn_probability"; then
   pass "score found: $SCORE"
 else
-  fail "no score for verify-customer-001 after 90s (curl -sf $API_URL/scores/verify-customer-001)". The events may not have been consumed/scored, check the streaming job: compose: docker compose -f $COMPOSE_FILE logs --tail=100 spark-job ; kind: kubectl logs -l app=streaming-churn,component=worker --tail=100"
+  fail "no score for verify-customer-001 after 90s (curl -sf $API_URL/scores/verify-customer-001). The events may not have been consumed/scored, check the streaming job: compose: docker compose -f $COMPOSE_FILE logs --tail=100 spark-job ; kind: kubectl logs -l app=streaming-churn,component=worker --tail=100"
 fi
 
 # ---------- 6. API endpoints ----------
