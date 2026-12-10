@@ -46,8 +46,15 @@ Helm chart) or locally with docker-compose.
     plus a loader that normalizes line endings), and the original
     windowed-aggregation design joined two streaming DataFrames in
     Update output mode, which Spark refuses (see the design note in
-    `src/streaming_churn/spark_job.py`). `verify.sh` has not yet
-    passed end to end; this section gets updated when it does.
+    `src/streaming_churn/spark_job.py`). Dec 10, 2026, 00:14 CST:
+    `verify.sh` passes 7/7 on the laptop (docker-compose path): tools,
+    all 6 services running, `events` + `churn-scores` topics exist,
+    Spark master UI answers and the Spark job runs, 5 test events
+    produced, a score appears in the API for `verify-customer-001`
+    within the 90s poll, API `/health` / `/ready` / `/scores` answer,
+    Prometheus healthy. The real stack (Kafka + Spark Structured
+    Streaming + LightGBM + FastAPI) now runs end to end on the laptop;
+    the kind path has not been run yet.
   - Dec 9 fix: the Spark job's risk bands were wrong (0.7/0.4 cut
     points, the calibrated model's top scores are ~0.38, so the
     riskiest customers would have been labeled "low"). It now uses
