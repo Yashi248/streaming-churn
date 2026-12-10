@@ -155,6 +155,20 @@ it reaches actually offers. Just `git pull` and rebuild. If it still
 fails on a different package, paste the error: the ranges should
 absorb it, but a new pin may need loosening the same way.
 
+**5. Kafka container errors / never becomes healthy.**
+Symptom: `dependency failed to start: container churn-kafka is
+unhealthy`, kafka-init/spark-job/producer/api never start,
+`docker logs churn-kafka` shows a cluster ID error or the container
+exits immediately.
+Fix: the KRaft `CLUSTER_ID` in `laptop/docker-compose.full.yml` must
+be exactly 22 characters of base64url (a UUID encoded without
+padding). A readable name like `churn-cluster-01` makes Kafka refuse
+to start. The file now has a valid generated ID; keep it stable across
+restarts. Also note the advertised listener is `kafka:9092` (the
+compose service name), not `localhost:9092`: after bootstrap, every
+client reconnects to the advertised listener, and `localhost` from
+another container means that container itself.
+
 Other useful commands:
 ```bash
 docker compose -f laptop/docker-compose.full.yml logs --tail=100 spark-job

@@ -31,14 +31,27 @@ services:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
       KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+      # In-stack clients (kafka-init, spark-job, producer, api) all
+      # connect via the service name kafka:9092, and after bootstrap
+      # they reconnect to the ADVERTISED listener from broker metadata.
+      # localhost here would point at each client's own container, not
+      # the broker, so the advertised listener must be the service name.
+      # verify.sh execs into the kafka container, where kafka also
+      # resolves, so its localhost:9092 bootstrap still works.
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
-      CLUSTER_ID: churn-cluster-01
+      # KRaft cluster ID. Must be exactly 22 chars of base64url
+      # (a UUID encoded without padding). Anything else, e.g. a readable
+      # name like churn-cluster-01, makes Kafka refuse to start and the
+      # container exits before the healthcheck can ever pass. This value
+      # was generated once with uuid4 + urlsafe_b64encode; keep it stable
+      # so the KRaft log stays valid across restarts.
+      CLUSTER_ID: dlvvo9z0TMupztQY6cPQpQ
     deploy:
       resources:
         limits:
