@@ -31,17 +31,23 @@ Helm chart) or locally with docker-compose.
   - Validated offline: K8s manifests + Helm chart render
     (`helm template`, `helm lint` clean) and pass kubeconform schema
     validation against Kubernetes 1.30 (16/16 resources valid).
-  - NOT executed: docker-compose stack (no Docker), the PySpark
-    Structured Streaming job (no Java/Spark, syntax-checked only),
+  - NOT executed here: docker-compose stack (no Docker),
     `kubectl apply` against a live cluster (kubectl needs a live API
     server even for `--dry-run=client`; kubeconform was used instead).
-  - **Laptop run pack (added Dec 9, 2026):** `laptop/` has a
+  - **Laptop run (Dec 9, 2026, in progress):** `laptop/` has a
     full docker-compose stack with a real Spark master/worker and the
     Spark job, a kind cluster config + deploy script, a `verify.sh`
     that proves the whole path end to end, and `laptop/RUNBOOK.md`.
-    None of it has been executed yet. First run is on the user's
-    laptop (Docker Desktop + kind + Spark). After a green run, this
-    section gets updated with what was actually observed.
+    The stack now comes up on the laptop (Kafka, Spark master/worker,
+    API, producer healthy; events flow into Kafka; API serves scores).
+    Two Spark-job startup failures were found and fixed there: the
+    model file arrived CRLF from a Windows checkout and LightGBM's
+    parser cannot read CRLF (fixed with `.gitattributes` forcing LF
+    plus a loader that normalizes line endings), and the original
+    windowed-aggregation design joined two streaming DataFrames in
+    Update output mode, which Spark refuses (see the design note in
+    `src/streaming_churn/spark_job.py`). `verify.sh` has not yet
+    passed end to end; this section gets updated when it does.
   - Dec 9 fix: the Spark job's risk bands were wrong (0.7/0.4 cut
     points, the calibrated model's top scores are ~0.38, so the
     riskiest customers would have been labeled "low"). It now uses
@@ -72,7 +78,7 @@ Two streaming paths implement the same feature/scoring logic:
 | Path | File | Status |
 |---|---|---|
 | Python worker (kafka-python) | `src/streaming_churn/streaming_worker.py` | Runnable; tested; used in docker-compose and the demo |
-| PySpark Structured Streaming | `src/streaming_churn/spark_job.py` | Production-intended; syntax-checked only, needs a Spark cluster |
+| PySpark Structured Streaming | `src/streaming_churn/spark_job.py` | Kafka source, micro-batches, checkpoints, Kafka sink; features computed in Python on the driver with the same FeatureStore as the worker (see the design note in the file) |
 
 ## Features (per customer, rolling)
 
@@ -148,12 +154,14 @@ spark-submit --packages org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.1 \
 - **Worker replicas = 1, on purpose.** The Python worker keeps
   per-customer feature state in process memory. Scaling it out would
   split one customer's events across workers and corrupt the rolling
-  features. The scalable answer is the Spark job, whose state lives in
-  Spark's state store, or a shared state store (Redis/RocksDB) behind
-  the worker. That is the honest answer to "why not just add replicas?"
-- **Late / out-of-order data:** a 10-minute watermark in the Spark job;
-  the Python worker ignores events older than the last-seen event per
-  customer. Neither is exactly-once end to end. The sink is
+  features. The Spark job keeps its feature state in a driver-side dict
+  for the same reason (see `src/streaming_churn/spark_job.py`); the
+  scalable answer for that state is `mapGroupsWithState` with Spark's
+  state store, or a shared state store (Redis/RocksDB) behind the
+  worker. That is the honest answer to "why not just add replicas?"
+- **Late / out-of-order data:** the Python worker and the Spark job
+  both ignore events older than the last-seen event per customer
+  (FeatureStore). Neither is exactly-once end to end. The sink is
   at-least-once unless the downstream store dedupes on
   `(customer_id, scored_at)`.
 - **Kafka is single-broker in the local profiles** (KRaft, replication

@@ -205,6 +205,31 @@ keeps the bad copy. Belt and braces: `model.load_model` now
 normalizes CRLF to LF before loading, so even a CRLF file loads
 (covered by a regression test in `tests/test_model.py`).
 
+**7. Spark job dies at startup: "Join between two streaming
+DataFrames/Datasets is not supported in Update output mode"**
+Symptom: `spark-job` logs show a Python traceback ending in
+`pyspark.errors.exceptions.captured.AnalysisException: Join between
+two streaming DataFrames/Datasets is not supported in Update output
+mode, only in Append output mode`, at `query.start()`. The container
+then restarts (Spark startup takes ~40s, so it can look "running" in
+`docker ps` while it is really crash-looping). No batches ever run,
+nothing is written to `churn-scores`, and `verify.sh` check 5 fails
+with no score.
+Cause: the original `spark_job.py` computed features with Spark SQL
+windowed aggregations (30d + 7d windows) joined together. Spark
+refuses stream-stream joins in Update mode. Append mode is not a fix:
+it only emits a window once the watermark passes its end, 30 days
+after the events, so no score would ever appear in a verify run.
+Fix (Dec 9, 2026): the join is gone. `spark_job.py` now reads the
+Kafka topic as a plain stream and computes features in Python on the
+driver, in `foreachBatch`, using the same `FeatureStore` as the
+plain-Python worker, so both paths produce identical vectors. Spark
+still owns the Kafka source, micro-batching, offset checkpointing and
+the Kafka sink. The driver-side state is a documented limitation in
+the file: it is lost on driver restart (offsets resume from the
+checkpoint). The production pattern is `mapGroupsWithState` with
+Spark's state store.
+
 Other useful commands:
 ```bash
 docker compose -f laptop/docker-compose.full.yml logs --tail=100 spark-job
